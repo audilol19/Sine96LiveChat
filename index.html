@@ -1,7 +1,12 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="UTF-8" />
   <title>Sine96 Live Chat</title>
+
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     body {
       margin: 0;
@@ -14,13 +19,13 @@
     }
 
     .window {
-      width: 600px;
-      height: 450px;
+      width: 650px;
+      height: 500px;
       background: rgba(255,255,255,0.35);
-      backdrop-filter: blur(12px);
-      border-radius: 20px;
+      backdrop-filter: blur(14px);
+      border-radius: 22px;
       border: 1px solid rgba(255,255,255,0.6);
-      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+      box-shadow: 0 10px 40px rgba(0,0,0,0.25);
       padding: 20px;
       display: flex;
       flex-direction: column;
@@ -41,6 +46,13 @@
       font-size: 14px;
     }
 
+    .msg {
+      margin: 5px 0;
+      padding: 6px 10px;
+      background: rgba(255,255,255,0.6);
+      border-radius: 10px;
+    }
+
     .inputArea {
       display: flex;
       margin-top: 10px;
@@ -53,7 +65,7 @@
       border-radius: 10px;
       border: none;
       outline: none;
-      background: rgba(255,255,255,0.6);
+      background: rgba(255,255,255,0.7);
     }
 
     button {
@@ -67,10 +79,6 @@
 
     button:hover {
       background: #005fa3;
-    }
-
-    .msg {
-      margin: 5px 0;
     }
   </style>
 </head>
@@ -88,30 +96,62 @@
     </div>
   </div>
 
-  <script>
-    function sendMessage() {
-      const input = document.getElementById("textInput");
-      const chat = document.getElementById("chat");
+<script>
+  // 🔑 CONNECT SUPABASE
+  const supabaseUrl = "YOUR_SUPABASE_URL";
+  const supabaseKey = "YOUR_SUPABASE_ANON_KEY";
 
-      if (input.value.trim() === "") return;
+  const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
 
-      const msg = document.createElement("div");
-      msg.className = "msg";
-      msg.textContent = "You: " + input.value;
+  const chat = document.getElementById("chat");
+  const input = document.getElementById("textInput");
 
-      chat.appendChild(msg);
+  function addMessage(text) {
+    const div = document.createElement("div");
+    div.className = "msg";
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  }
 
-      input.value = "";
-      chat.scrollTop = chat.scrollHeight;
-    }
+  async function sendMessage() {
+    if (input.value.trim() === "") return;
 
-    // Enter key support
-    document.getElementById("textInput").addEventListener("keypress", function(e) {
-      if (e.key === "Enter") {
-        sendMessage();
+    await supabase.from("messages").insert([
+      { text: input.value }
+    ]);
+
+    input.value = "";
+  }
+
+  async function loadMessages() {
+    const { data } = await supabase
+      .from("messages")
+      .select("*")
+      .order("id", { ascending: true });
+
+    data.forEach(m => addMessage(m.text));
+  }
+
+  // REAL-TIME MSN CHAT
+  supabase
+    .channel("chat")
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "messages" },
+      (payload) => {
+        addMessage(payload.new.text);
       }
-    });
-  </script>
+    )
+    .subscribe();
+
+  loadMessages();
+
+  // Enter key support
+  input.addEventListener("keypress", (e) => {
+    if (e.key === "Enter") sendMessage();
+  });
+</script>
 
 </body>
 </html>
